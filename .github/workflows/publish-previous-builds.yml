@@ -1,0 +1,64 @@
+name: Publish previous builds to Releases (one-off)
+
+# One-off helper: take the DMG artifacts from earlier build runs and publish
+# each as a GitHub Release (marked pre-release so they do not take the
+# Latest slot from the current version). Safe to delete after use.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download 0.2.3-alpha.4 artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: deepseek-harness-mac-x64-dmg
+          run-id: 47633547052
+          github-token: ${{ github.token }}
+          path: alpha4
+      - name: Download 0.2.3-alpha.3 artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: deepseek-harness-mac-x64-dmg
+          run-id: 46247846849
+          github-token: ${{ github.token }}
+          path: alpha3
+      - name: Download 0.2.3-alpha.1 artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: deepseek-harness-mac-x64-dmg
+          run-id: 45005023999
+          github-token: ${{ github.token }}
+          path: alpha1
+      - name: Download 0.2.2-rc.5 artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: deepseek-harness-mac-x64-dmg
+          run-id: 44916378052
+          github-token: ${{ github.token }}
+          path: rc5
+      - name: Create releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          create_release() {
+            VERSION=$1
+            DIR=$2
+            DMG=$(ls "$DIR"/*.dmg | head -n 1)
+            NOTES="Unsigned Mac Intel (x64) build of deepseek-harness $VERSION, built from upstream master by GitHub Actions. First open: right-click the app and choose Open, or allow it in System Settings > Privacy & Security."
+            if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              gh release upload "v$VERSION" "$DMG" --repo "$GITHUB_REPOSITORY" --clobber
+            else
+              gh release create "v$VERSION" "$DMG" --repo "$GITHUB_REPOSITORY" --title "deepseek-harness $VERSION (Mac Intel)" --notes "$NOTES" --prerelease
+            fi
+          }
+          create_release 0.2.3-alpha.4 alpha4
+          create_release 0.2.3-alpha.3 alpha3
+          create_release 0.2.3-alpha.1 alpha1
+          create_release 0.2.2-rc.5 rc5
