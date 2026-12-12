@@ -7,23 +7,22 @@ name: Build Desktop macOS Intel (fork)
 # unsigned DMG instead: pnpm run package:desktop:mac:x64:unsigned
 # Output: apps/desktop/.desktop-build/targets/mac-x64/unsigned-artifacts/*.dmg
 #
-# Weekly schedule: Sundays 02:00 UTC (10:00 CST). GitHub only runs scheduled
+# Weekly schedule: Fridays 12:00 UTC (20:00 CST). GitHub only runs scheduled
 # workflows from the default branch, so this file must live on master.
 # Each run checks out the latest upstream master, so weekly builds track
-# upstream without syncing the fork. NOTE: this repo is a fork, so GitHub
-# disables its schedules by default (state disabled_fork) — enable Actions
-# in the fork's Actions tab and enable this workflow, or the cron never fires.
+# upstream without syncing the fork. After a successful build the DMG is
+# also published to this repo's GitHub Releases, tagged v<version>.
 
 on:
   schedule:
-    - cron: '0 2 * * 0'
+    - cron: '0 12 * * 5'
   workflow_dispatch:
   push:
     paths:
       - .github/workflows/build-mac-x64.yml
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-mac-x64:
@@ -52,6 +51,20 @@ jobs:
           path: apps/desktop/.desktop-build/targets/mac-x64/unsigned-artifacts/*.dmg
           if-no-files-found: error
           retention-days: 30
+      - name: Publish DMG to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          DMG=$(ls apps/desktop/.desktop-build/targets/mac-x64/unsigned-artifacts/*.dmg | head -n 1)
+          FILE=$(basename "$DMG")
+          VERSION=$(echo "$FILE" | sed -E 's/^deepseek-harness-(.+)-mac-x64-unsigned\.dmg$/\1/')
+          TAG="v$VERSION"
+          NOTES="Unsigned Mac Intel (x64) build of deepseek-harness $VERSION, built from upstream master by GitHub Actions. First open: right-click the app and choose Open, or allow it in System Settings > Privacy & Security."
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$DMG" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" "$DMG" --repo "$GITHUB_REPOSITORY" --title "deepseek-harness $VERSION (Mac Intel)" --notes "$NOTES"
+          fi
       - name: Upload packaging logs
         if: always()
         uses: actions/upload-artifact@v7
