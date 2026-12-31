@@ -42,6 +42,10 @@ jobs:
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
       - name: Build unsigned mac-x64 DMG
+        env:
+          # Official client profile: embeds DeepSeek Harness branding
+        # (sidebar brand + title) instead of the "DSH Local Build" fallback.
+        DSH_BUILD_CLIENT_PROFILE: official
         run: pnpm run package:desktop:mac:x64:unsigned
       - name: Upload DMG
         if: always()
