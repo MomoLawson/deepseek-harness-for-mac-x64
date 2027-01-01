@@ -41,9 +41,23 @@ jobs:
           cache: pnpm
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
+      - name: Patch unsigned build to official client profile
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          p = pathlib.Path('apps/desktop/scripts/package-target.ts')
+          s = p.read_text()
+          old = "invocation.unsigned ? ['run', 'build', '--profile', 'local'] : ['run', 'build:official']"
+          assert old in s, 'package-target pattern not found'
+          p.write_text(s.replace(old, "['run', 'build:official']"))
+          p = pathlib.Path('apps/desktop/scripts/pack-local-packages.ts')
+          s = p.read_text()
+          old = "resolveClientBuildEnvironment(repositoryClientBuildEnvironment(root), 'local')"
+          assert old in s, 'pack-local-packages pattern not found'
+          p.write_text(s.replace(old, "resolveClientBuildEnvironment(repositoryClientBuildEnvironment(root), 'official')"))
+          print('patched to official client profile')
+          PY
       - name: Build unsigned mac-x64 DMG
-        env:
-          DSH_BUILD_CLIENT_PROFILE: official
         run: pnpm run package:desktop:mac:x64:unsigned
       - name: Upload DMG
         if: always()
